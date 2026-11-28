@@ -7,7 +7,7 @@ from briefing.ollama_provider import classify, ollama_brief
 class OllamaTests(unittest.TestCase):
     def setUp(self):
         self.source = Source('e1','email','Payment successful','Paid','2026-11-28T08:00:00+05:30','https://example.com')
-        self.item = dict(status='completed',priority='low',summary='Payment completed',suggested_action='')
+        self.item = dict(status='completed',priority='low',summary='Payment completed',suggested_action='',evidence='')
 
     @patch('briefing.ollama_provider.urlopen')
     def test_schema_and_response(self, mock):
@@ -30,8 +30,9 @@ class OllamaTests(unittest.TestCase):
 
     @patch('briefing.ollama_provider.classify')
     def test_action_grounded(self,mock):
-        mock.return_value=dict(status='uncertain',priority='medium',summary='Invoice',suggested_action='Check invoice')
-        result=ollama_brief([self.source],'2026-11-28')
+        source = Source('e1','email','Invoice approval required','Please approve invoice','2026-11-28T08:00:00+05:30','https://example.com')
+        mock.return_value=dict(status='action_required',priority='medium',summary='Invoice',suggested_action='Check invoice',evidence='Please approve invoice')
+        result=ollama_brief([source],'2026-11-28')
         self.assertEqual(result['actions'][0]['source_ids'],['e1'])
 
     def test_cloud_model_rejected(self):
@@ -53,7 +54,8 @@ class OllamaTests(unittest.TestCase):
         self.assertEqual(result['mode'],'ollama_partial')
         self.assertEqual(result['classified_count'],1)
         self.assertEqual(result['failed_count'],1)
-        self.assertEqual(result['actions'][0]['source_ids'],['e2'])
+        self.assertEqual(result['review'][0]['source_id'],'e2')
+        self.assertEqual(result['actions'],[])
 
     @patch('briefing.ollama_provider.urlopen')
     def test_missing_action_is_conservative(self,mock):

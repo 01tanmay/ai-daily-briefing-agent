@@ -1,0 +1,24 @@
+name: Ollama evaluation
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Ollama
+        run: curl -fsSL https://ollama.com/install.sh | sh
+      - name: Start local inference
+        run: |
+          if ! curl -fsS http://127.0.0.1:11434/api/tags; then ollama serve > /tmp/ollama.log 2>&1 & fi
+          for i in $(seq 1 30); do if curl -fsS http://127.0.0.1:11434/api/tags; then exit 0; fi; sleep 2; done
+          exit 1
+      - run: ollama pull llama3.2:3b
+      - run: ollama pull qwen3.5:4b
+      - run: python -m scripts.evaluate --model llama3.2:3b --model qwen3.5:4b

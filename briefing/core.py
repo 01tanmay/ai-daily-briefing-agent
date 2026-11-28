@@ -80,40 +80,56 @@ def validate_grounding(result: dict[str, Any], sources: list[Source]) -> None:
         refs = action.get("source_ids", [])
         if not refs or any(ref not in ids for ref in refs):
             raise ValueError(f"Ungrounded action: {action!r}")
+    for key in ("review", "updates", "classifications"):
+        if any(item["source_id"] not in ids for item in result.get(key, [])):
+            raise ValueError(f"Ungrounded {key} entry")
     for key in ("meetings", "important_emails"):
         if any(item["id"] not in ids for item in result[key]):
             raise ValueError(f"Ungrounded {key} entry")
 
 
 def render_html(result: dict[str, Any]) -> str:
-    """Escape external input and allow only validated http(s) links."""
-    def link(url: str, label: str) -> str:
-        href = url if url.startswith(("https://", "http://")) else ""
-        return f'<a href="{escape(href, quote=True)}">{escape(label)}</a>' if href else escape(label)
+    """Compact, self-contained, escaped dashboard with no external assets."""
+    def link(url, label):
+        return f'<a href="{escape(url, quote=True)}">{escape(label)}</a>' if url.startswith(("https://", "http://")) else escape(label)
 
-    def section(title: str, items: list[str]) -> str:
-        return f"<h2>{escape(title)}</h2>" + ("<ul>" + "".join(f"<li>{i}</li>" for i in items) + "</ul>" if items else "<p>None</p>")
+    def section(title, rows):
+        return f"<section><h2>{escape(title)}</h2>" + ("".join(f"<div class='item'>{row}</div>" for row in rows) if rows else "<p class='muted'>None</p>") + "</section>"
 
-    source_map = {s["id"]: s for key in ("meetings", "important_emails") for s in result[key]}
-    # Other cited sources can be injected via `all_sources` for AI-generated actions.
-    source_map.update({s["id"]: s for s in result.get("all_sources", [])})
+    def clock(value):
+        if len(value) == 10:
+            return "All day"
+        stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        tz = ZoneInfo(result["timezone"])
+        stamp = stamp.replace(tzinfo=tz) if stamp.tzinfo is None else stamp.astimezone(tz)
+        return stamp.strftime("%I:%M %p %Z").lstrip("0")
+
+    sources = {s["id"]: s for key in ("meetings", "important_emails", "all_sources") for s in result.get(key, [])}
     actions = []
-    for a in result["actions"]:
-        refs = ", ".join(link(source_map[s]["url"], source_map[s]["title"]) for s in a["source_ids"] if s in source_map)
-        actions.append(f"<strong>{escape(a['priority'].upper())}</strong>: {escape(a['text'])} — {refs}")
-    meetings = [f"{escape(s['when'])}: {link(s['url'], s['title'])}" for s in result["meetings"]]
-    emails = [link(s["url"], s["title"]) for s in result["important_emails"]]
-    classifications = result.get("classifications", [])
-    completed = [escape(c["summary"]) for c in classifications if c["status"] in {"completed", "informational"}]
-    return ("<!doctype html><html><head><meta charset='utf-8'><title>Daily Briefing</title>"
-            "<meta name='viewport' content='width=device-width, initial-scale=1'>"
-            "<style>body{font:16px/1.55 system-ui,Arial,sans-serif;max-width:760px;margin:35px auto;padding:0 18px;color:#172334}"
-            "h1{color:#173d74}h2{margin-top:26px}li{margin:9px 0}a{color:#1556a0}</style></head><body>"
-            f"<h1>Daily Briefing — {escape(result['date'])}</h1>"
-            + section("Today's meetings", meetings)
-            + section("Important emails", emails)
-            + f"<p>Mode: {escape(result['mode'])}</p>"
-            + (f"<p>AI classified: {result['classified_count']}; failed: {result['failed_count']}</p>" if "failed_count" in result else "")
-            + section("Suggested next actions", actions)
-            + (section("Completed and informational", completed) if classifications else "")
-            + "<p><small>Read-only report. Check linked sources before acting.</small></p></body></html>")
+    for action in result["actions"]:
+        refs = ", ".join(link(sources[i]["url"], sources[i]["title"]) for i in action["source_ids"] if i in sources)
+        actions.append(f"<b>{escape(action['priority'].upper())}</b> · {escape(action['text'])}<div class='muted'>{refs}</div>")
+    agenda = [f"<b>{escape(clock(s['when']))}</b> · {link(s['url'],s['title'])}" for s in result["meetings"]]
+    review = result.get("review", [])
+    updates = result.get("updates", [])
+    def update_row(s):
+        return link(s["url"], s["title"]) + "<div class='muted'>" + escape(s["summary"]) + "</div>"
+    grouped = []
+    for status, title in (("completed","Completed"),("informational","Informational"),("promotional","Promotional")):
+        group = [s for s in updates if s["status"] == status]
+        if group:
+            details = "".join("<div class='item'>" + update_row(s) + "</div>" for s in group[:5])
+            grouped.append(f"<details><summary>{title} ({len(group)})</summary>{details}" + (f"<p>Plus {len(group)-5} more; see JSON.</p>" if len(group)>5 else "") + "</details>")
+    date = datetime.strptime(result["date"], "%Y-%m-%d").strftime("%A, %d %B %Y")
+    counts = [("Meetings",len(agenda)),("Suggested actions",len(actions)),("Needs review",len(review)),("AI classified",result.get("classified_count",0))]
+    cards = "".join(f"<div><strong>{value}</strong><br>{label}</div>" for label,value in counts)
+    summary = f"{len(agenda)} scheduled meetings, {len(actions)} suggested actions and {len(review)} items awaiting clarification."
+    return ("<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
+            "<title>Daily Briefing</title><style>body{margin:0;background:#f1f5f9;color:#172334;font:16px/1.5 system-ui,Arial,sans-serif}main{max-width:850px;margin:auto;padding:24px}header{background:#173d74;color:white;padding:24px;border-radius:14px}h1{margin:0;font-size:30px}h2{font-size:19px;margin:0 0 12px}section{background:white;padding:20px;margin:16px 0;border-radius:12px;border:1px solid #dbe3ee}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:16px}.stats div{padding:14px;background:white;border-radius:10px}.stats strong{font-size:26px}.item{padding:10px 0;border-bottom:1px solid #e2e8f0;overflow-wrap:anywhere}.muted,footer{color:#53657a;font-size:14px}a{color:#1556a0}details{padding:8px 0}summary{cursor:pointer;font-weight:600}</style></head><body><main>"
+            f"<header><div>{escape(date)}</div><h1>Your daily briefing</h1><div>Priorities, schedule and updates</div></header><div class='stats'>{cards}</div>"
+            + section("Executive summary",[escape(summary)])
+            + section("Today's schedule",agenda)
+            + section("Suggested next actions",actions)
+            + section("Needs clarification (not tasks)",[update_row(s) for s in review[:8]] + ([f"{len(review)-8} additional items in JSON."] if len(review)>8 else []))
+            + section("Completed and other updates",grouped)
+            + f"<footer>Mode: {escape(result['mode'])} · AI failures: {result.get('failed_count',0)}. Read-only report; verify source details before acting.</footer></main></body></html>")

@@ -1,0 +1,29 @@
+"""Conservative presentation policy; evidence is necessary, not sufficient."""
+import re
+
+REQUEST = re.compile(r"\b(action required|approval required|please (?:approve|review|respond|confirm|pay|submit|complete|register)|(?:payment|transaction) (?:failed|declined)|(?:bill|payment|balance) (?:is )?due|due (?:today|tomorrow|on|by)|deadline|closing today|rescheduled|cancelled|canceled|overdue)\b", re.I)
+DONE = re.compile(r"\b(payment (?:was |is )?successful|payment (?:received|confirmed|completed)|paid successfully|order delivered|delivery completed)\b", re.I)
+PROMO = re.compile(r"\b(discount|flash sale|exclusive offer|limited time offer|shop now|cashback offer|% off)\b", re.I)
+INFO = re.compile(r"\b(newsletter|monthly (?:bank )?statement|weekly digest)\b", re.I)
+
+def decide(source, item):
+    item = dict(item)
+    subject = source.title
+    data = subject[:250] + "\n" + source.body[:1000]
+    evidence = item.get("evidence", "").strip()
+    explicit = bool(REQUEST.search(data))
+    if not explicit and DONE.search(subject):
+        item.update(status="completed", priority="low", suggested_action="")
+    elif not explicit and (PROMO.search(subject) or re.search(r"\d+\s*%\s*off", subject, re.I)):
+        item.update(status="promotional", priority="low", suggested_action="")
+    elif not explicit and INFO.search(subject):
+        item.update(status="informational", priority="low", suggested_action="")
+    elif item["status"] == "action_required":
+        if not evidence or evidence not in data or not REQUEST.search(evidence):
+            item.update(status="uncertain", priority="low", suggested_action="")
+        else:
+            # Never surface model-authored commands as an instruction to execute.
+            item["suggested_action"] = "Review the explicit request in the original email: " + evidence[:180]
+    if item["status"] != "action_required":
+        item["suggested_action"] = ""
+    return item

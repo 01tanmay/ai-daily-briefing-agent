@@ -9,7 +9,7 @@ A read-only, source-grounded daily assistant that combines Gmail and Google Cale
 - Identifies potentially actionable emails with conservative rules
 - Generates `briefing.html` and `briefing.json` with source links
 - Optional **Google OAuth read-only** integration (Gmail and primary Calendar)
-- Optional **OpenAI structured classification** with citation validation
+- Optional **local Ollama classification** with evidence checks and separate uncertainty queue
 - Unit tests + GitHub Actions CI
 
 No email is sent, no inbox message is modified, no meeting is changed, and no external server is deployed by this version.
@@ -38,16 +38,17 @@ python -m briefing.cli --source google
 
 Browser consent is required on the first run. A local refresh token is stored at `.secrets/token.json` (gitignored; never commit or upload it). The OAuth scopes allow read-only Gmail and Calendar access. Gmail uses message metadata + snippet, not full message body. The default email query covers the target date plus two days of lookback and up to 50 messages. **Google's OAuth app testing mode and restricted Gmail scopes may impose additional verification/refresh-token constraints for production use.**
 
-## Enable AI prioritization (optional)
+## Local AI and testing
+
+Install Ollama and pull `llama3.2:3b` (optional comparison: `qwen3.5:4b`). No paid API key is needed.
 
 ```bash
-python -m pip install -e '.[ai]'
-export OPENAI_API_KEY='your-key-here'
-python -m briefing.cli --source fixture --date 2026-11-28 --ai
-# With Google data: python -m pip install -e '.[google,ai]' && python -m briefing.cli --source google --ai
+bash scripts/test.sh
+python -m briefing.cli --source fixture --date 2026-11-28 --provider ollama
+python -m scripts.evaluate --model llama3.2:3b
 ```
 
-The model receives message subjects and short snippets only, not complete emails. Model output is schema-validated; unknown source IDs cause failure. AI can still misinterpret an email, so review every suggested action at its source.
+Use `--source google` only on an authorized personal environment. Uncertain emails are review items, not tasks. AI actions require an exact source excerpt with an explicit request cue. This conservative heuristic can miss valid actions; the evaluation reports accuracy, action precision and recall. Public CI uses synthetic data only. A manual Ollama evaluation workflow compares models on GitHub runners.
 
 ## Architecture
 
@@ -55,15 +56,14 @@ The model receives message subjects and short snippets only, not complete emails
 Gmail API (read-only) ─────┐
                            ├─ normalize & dedupe ── filter/classify ── validate citations ── HTML + JSON
 Calendar API (read-only) ─┘                                  │
-                                                optional OpenAI model
+                                                local Ollama + decision policy
 ```
 
 ## Roadmap
 
-- **v0.1 (this repo):** fixture runner, Google OAuth, AI classification, HTML/JSON, tests.
-- **v0.2:** severity/time evaluation, separate source retrieval window, richer thread deduplication, evaluations using labelled fixtures, improved HTML styling.
-- **v0.3:** secure, opt-in email delivery (SES) and AWS Lambda/EventBridge 08:00 Asia/Kolkata, production credential lifecycle, CloudWatch alarms, IaC (SAM/Terraform), deployment docs.
-- **v0.4:** feedback, cost/latency reporting, multi-calendar, cross-source task deduplication.
+- v0.1–0.2: Google read-only integration, rules and Ollama.
+- v0.3: evidence-aware classification, compact dashboard, synthetic evaluations and CI.
+- Next: opt-in Gmail delivery, secure OAuth lifecycle, free scheduled execution, reliability and portfolio release. No paid infrastructure required for development.
 
 ## Security decisions
 

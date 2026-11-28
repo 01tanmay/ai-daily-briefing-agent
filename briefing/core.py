@@ -103,6 +103,8 @@ def render_html(result: dict[str, Any]) -> str:
         actions.append(f"<strong>{escape(a['priority'].upper())}</strong>: {escape(a['text'])} — {refs}")
     meetings = [f"{escape(s['when'])}: {link(s['url'], s['title'])}" for s in result["meetings"]]
     emails = [link(s["url"], s["title"]) for s in result["important_emails"]]
+    classifications = result.get("classifications", [])
+    completed = [escape(c["summary"]) for c in classifications if c["status"] in {"completed", "informational"}]
     return ("<!doctype html><html><head><meta charset='utf-8'><title>Daily Briefing</title>"
             "<meta name='viewport' content='width=device-width, initial-scale=1'>"
             "<style>body{font:16px/1.55 system-ui,Arial,sans-serif;max-width:760px;margin:35px auto;padding:0 18px;color:#172334}"
@@ -110,5 +112,7 @@ def render_html(result: dict[str, Any]) -> str:
             f"<h1>Daily Briefing — {escape(result['date'])}</h1>"
             + section("Today's meetings", meetings)
             + section("Important emails", emails)
+            + f"<p>Mode: {escape(result['mode'])}</p>"
             + section("Suggested next actions", actions)
+            + (section("Completed and informational", completed) if classifications else "")
             + "<p><small>Read-only report. Check linked sources before acting.</small></p></body></html>")

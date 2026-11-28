@@ -1,6 +1,11 @@
 name: Ollama evaluation
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ollama-evaluation.yml'
+      - 'fixtures/evaluation_dataset.json'
 permissions:
   contents: read
 jobs:

@@ -70,3 +70,5 @@ Never commit `credentials.json`, local tokens, `.env` or real email contents. Do
 ## Public repo notes
 
 Use synthetic fixtures. Add screenshots of the sample HTML, an architecture diagram, test and evaluation results, and a deployment design once implemented. See `docs/architecture.md`.
+
+Email delivery uses a separate compact inline-CSS template (`output/briefing-email.html`). Local preferences are automatically loaded when present; relevant informational emails may appear in the review queue without becoming tasks. Synthetic model benchmarking runs when the evaluation workflow or dataset changes, and can also be started manually.

@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 import json
 from time import perf_counter
 from .insights import enrich
+from .email_render import render_email
 from .core import load_sources, brief, render_html, validate_grounding
 
 
@@ -29,8 +30,12 @@ def main() -> None:
         parser.error("Sending requires --source google")
     if args.authorize_send and args.send:
         parser.error("Authorize separately from sending")
-    preferences = json.loads(Path(args.preferences).read_text()) if args.preferences else {}
-    if not isinstance(preferences, dict):
+    try:
+        path = Path(args.preferences or "preferences.local.json")
+        preferences = json.loads(path.read_text()) if args.preferences or path.exists() else {}
+    except (OSError, ValueError):
+        parser.error("Cannot read preferences JSON; check the file path and syntax")
+    if not isinstance(preferences, dict) or not isinstance(preferences.get("priority_keywords", []), list):
         parser.error("Preferences must be a JSON object")
     services = None
     day = args.date or datetime.now(ZoneInfo(args.timezone)).date().isoformat()
@@ -63,9 +68,11 @@ def main() -> None:
     html = render_html(result)
     (dest / "briefing.html").write_text(html, encoding="utf-8")
     (dest / "briefing.json").write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")
+    email_html = render_email(result)
+    (dest / "briefing-email.html").write_text(email_html, encoding="utf-8")
     if args.send:
         from .delivery import deliver
-        print("Delivery: " + deliver(services[0], result, html))
+        print("Delivery: " + deliver(services[0], result, email_html))
     print(f"Created {dest / 'briefing.html'} and {dest / 'briefing.json'} ({len(result['actions'])} actions; mode={result['mode']})")
 
 

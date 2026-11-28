@@ -18,8 +18,10 @@ def decide(source, item):
         item.update(status="promotional", priority="low", suggested_action="")
     elif not explicit and INFO.search(subject):
         item.update(status="informational", priority="low", suggested_action="")
+    elif item["status"] != "action_required" and REQUEST.search(subject) and not (DONE.search(subject) or PROMO.search(subject) or INFO.search(subject)) and not re.search(r"\b(no action required|not required|already paid|no longer|example|newsletter)\b", data, re.I):
+        item.update(status="uncertain", priority="medium", suggested_action="")
     elif item["status"] == "action_required":
-        if not evidence or evidence not in data or not REQUEST.search(evidence):
+        if not evidence or evidence not in data or not REQUEST.search(evidence) or re.search(r"\b(no action required|not required|already paid|no longer|example)\b", evidence, re.I):
             item.update(status="uncertain", priority="low", suggested_action="")
         else:
             # Never surface model-authored commands as an instruction to execute.

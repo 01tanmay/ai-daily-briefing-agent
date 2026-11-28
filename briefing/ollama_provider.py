@@ -28,6 +28,7 @@ def _classify_once(source, model, retry=False):
     )
     prompt += "\nRequired JSON schema: " + json.dumps(SCHEMA)
     prompt += '\nExample for a completed payment: {"status":"completed","priority":"low","summary":"Payment confirmed","suggested_action":"","evidence":""}'
+    prompt += '\nExample for an explicit request: {"status":"action_required","priority":"medium","summary":"Invoice approval requested","suggested_action":"Review invoice","evidence":"Please approve invoice"}'
     if retry:
         prompt += "\nReturn only the five required fields with exact enum values. No commentary."
     payload = {"model": model, "prompt": prompt, "format": SCHEMA, "stream": False,

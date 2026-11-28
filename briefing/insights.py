@@ -14,6 +14,17 @@ def enrich(result, sources, preferences):
         text = " ".join(by_id[i].title + " " + by_id[i].body for i in action["source_ids"] if i in by_id)
         action["preferred"] = any(k in text.casefold() for k in keywords)
     result["actions"].sort(key=lambda a: ({"high":0,"medium":1,"low":2}[a["priority"]], not a["preferred"]))
+    review = result.setdefault("review", [])
+    seen = {x["source_id"] for x in review} | {ref for a in result["actions"] for ref in a["source_ids"]}
+    for entry in result.get("updates", []):
+        s = by_id.get(entry["source_id"])
+        if not s or s.id in seen or entry["status"] != "informational":
+            continue
+        title = s.title.casefold()
+        if FINANCE.search(title) or any(k in title for k in keywords):
+            review.append({"source_id":s.id,"title":s.title,"url":s.url,"summary":"Relevant financial or preferred-topic update; no confirmed task."})
+            seen.add(s.id)
+    review.sort(key=lambda x: not any(k in x["title"].casefold() for k in keywords))
     obligations = []
     for action in result["actions"]:
         for i in action["source_ids"]:
@@ -24,6 +35,15 @@ def enrich(result, sources, preferences):
             amounts = list(dict.fromkeys(AMOUNT.findall(text))) if FINANCE.search(text) else []
             if dates or amounts:
                 obligations.append({"source_id":i,"title":s.title,"url":s.url,"date_mentions":dates,"amount_mentions":amounts})
+    for entry in review:
+        s = by_id.get(entry["source_id"])
+        if not s or s.kind != "email" or any(x["source_id"] == s.id for x in obligations):
+            continue
+        text = s.title + "\n" + s.body
+        dates = list(dict.fromkeys(DUE.findall(text)))
+        amounts = list(dict.fromkeys(AMOUNT.findall(text))) if FINANCE.search(text) else []
+        if dates or amounts:
+            obligations.append({"source_id":s.id,"title":s.title,"url":s.url,"date_mentions":dates,"amount_mentions":amounts})
     result["obligations"] = obligations
     context = []
     for event in result["meetings"]:

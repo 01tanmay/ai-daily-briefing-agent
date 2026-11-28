@@ -113,6 +113,7 @@ def render_html(result: dict[str, Any]) -> str:
             + section("Today's meetings", meetings)
             + section("Important emails", emails)
             + f"<p>Mode: {escape(result['mode'])}</p>"
+            + (f"<p>AI classified: {result['classified_count']}; failed: {result['failed_count']}</p>" if "failed_count" in result else "")
             + section("Suggested next actions", actions)
             + (section("Completed and informational", completed) if classifications else "")
             + "<p><small>Read-only report. Check linked sources before acting.</small></p></body></html>")

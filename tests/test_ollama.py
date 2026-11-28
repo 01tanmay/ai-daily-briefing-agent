@@ -36,3 +36,28 @@ class OllamaTests(unittest.TestCase):
 
     def test_cloud_model_rejected(self):
         with self.assertRaises(ValueError): ollama_brief([], '2026-11-28',model='anything:cloud')
+
+    @patch('briefing.ollama_provider.urlopen')
+    def test_retry_recovers(self, mock):
+        read = mock.return_value.__enter__.return_value.read
+        read.side_effect = [json.dumps(dict(done=True,response='{}')),
+                            json.dumps(dict(done=True,response=json.dumps(self.item)))]
+        self.assertEqual(classify(self.source,'llama3.2:3b'),self.item)
+        self.assertEqual(mock.call_count,2)
+
+    @patch('briefing.ollama_provider.classify')
+    def test_partial_fallback(self,mock):
+        other = Source('e2','email','Invoice approval required','','2026-11-28T07:00:00+05:30','https://example.com')
+        mock.side_effect = [self.item, ValueError('invalid')]
+        result=ollama_brief([self.source,other],'2026-11-28')
+        self.assertEqual(result['mode'],'ollama_partial')
+        self.assertEqual(result['classified_count'],1)
+        self.assertEqual(result['failed_count'],1)
+        self.assertEqual(result['actions'][0]['source_ids'],['e2'])
+
+    @patch('briefing.ollama_provider.urlopen')
+    def test_missing_action_is_conservative(self,mock):
+        item=dict(status='uncertain',priority='medium',summary='Invoice',suggested_action='')
+        mock.return_value.__enter__.return_value.read.return_value=json.dumps(dict(done=True,response=json.dumps(item)))
+        self.assertEqual(classify(self.source,'llama3.2:3b')['suggested_action'],
+                         'Review original email to confirm next steps.')

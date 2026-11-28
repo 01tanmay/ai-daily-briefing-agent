@@ -80,9 +80,12 @@ def validate_grounding(result: dict[str, Any], sources: list[Source]) -> None:
         refs = action.get("source_ids", [])
         if not refs or any(ref not in ids for ref in refs):
             raise ValueError(f"Ungrounded action: {action!r}")
-    for key in ("review", "updates", "classifications"):
+    for key in ("review", "updates", "classifications", "obligations", "meeting_context"):
         if any(item["source_id"] not in ids for item in result.get(key, [])):
             raise ValueError(f"Ungrounded {key} entry")
+    for item in result.get("meeting_context", []):
+        if any(ref["source_id"] not in ids for ref in item["related"]):
+            raise ValueError("Ungrounded meeting context")
     for key in ("meetings", "important_emails"):
         if any(item["id"] not in ids for item in result[key]):
             raise ValueError(f"Ungrounded {key} entry")
@@ -120,6 +123,8 @@ def render_html(result: dict[str, Any]) -> str:
         if group:
             details = "".join("<div class='item'>" + update_row(s) + "</div>" for s in group[:5])
             grouped.append(f"<details><summary>{title} ({len(group)})</summary>{details}" + (f"<p>Plus {len(group)-5} more; see JSON.</p>" if len(group)>5 else "") + "</details>")
+    obligations = [link(s["url"],s["title"]) + "<div class='muted'>" + escape(" · ".join(s["date_mentions"] + s["amount_mentions"])) + "</div>" for s in result.get("obligations", [])]
+    context = [escape(s["title"]) + ": " + ", ".join(link(x["url"],x["title"]) for x in s["related"]) for s in result.get("meeting_context", [])]
     date = datetime.strptime(result["date"], "%Y-%m-%d").strftime("%A, %d %B %Y")
     counts = [("Meetings",len(agenda)),("Suggested actions",len(actions)),("Needs review",len(review)),("AI classified",result.get("classified_count",0))]
     cards = "".join(f"<div><strong>{value}</strong><br>{label}</div>" for label,value in counts)
@@ -130,6 +135,8 @@ def render_html(result: dict[str, Any]) -> str:
             + section("Executive summary",[escape(summary)])
             + section("Today's schedule",agenda)
             + section("Suggested next actions",actions)
+            + section("Bill amounts and deadline mentions (verify source)",obligations)
+            + section("Possible related meeting emails",context)
             + section("Needs clarification (not tasks)",[update_row(s) for s in review[:8]] + ([f"{len(review)-8} additional items in JSON."] if len(review)>8 else []))
             + section("Completed and other updates",grouped)
             + f"<footer>Mode: {escape(result['mode'])} · AI failures: {result.get('failed_count',0)}. Read-only report; verify source details before acting.</footer></main></body></html>")

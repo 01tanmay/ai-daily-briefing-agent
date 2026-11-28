@@ -4,6 +4,8 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 import json
+from time import perf_counter
+from .insights import enrich
 from .core import load_sources, brief, render_html, validate_grounding
 
 
@@ -17,13 +19,30 @@ def main() -> None:
     parser.add_argument("--timezone", default="Asia/Kolkata")
     parser.add_argument("--fixture", default=str(Path(__file__).parent.parent / "fixtures" / "sample_sources.json"))
     parser.add_argument("--output", default="output")
+    parser.add_argument("--preferences")
+    parser.add_argument("--send", action="store_true", help="Send to authenticated mailbox only")
+    parser.add_argument("--noninteractive", action="store_true")
+    parser.add_argument("--authorize-send", action="store_true", help="Consent only; no email sent")
     args = parser.parse_args()
+    started = perf_counter()
+    if (args.send or args.authorize_send) and args.source != "google":
+        parser.error("Sending requires --source google")
+    if args.authorize_send and args.send:
+        parser.error("Authorize separately from sending")
+    preferences = json.loads(Path(args.preferences).read_text()) if args.preferences else {}
+    if not isinstance(preferences, dict):
+        parser.error("Preferences must be a JSON object")
+    services = None
     day = args.date or datetime.now(ZoneInfo(args.timezone)).date().isoformat()
     if args.ai:
         parser.error("Legacy cloud AI mode is disabled; use --provider ollama")
     if args.source == "google":
-        from .google_sources import fetch_google_sources
-        sources = fetch_google_sources(day, args.timezone)
+        from .google_sources import fetch_google_sources, get_services
+        services = get_services(send=args.send or args.authorize_send, noninteractive=args.noninteractive)
+        if args.authorize_send:
+            print("Google send authorization ready; no email sent")
+            return
+        sources = fetch_google_sources(day, args.timezone, services=services)
     else:
         sources = load_sources(args.fixture)
     if args.provider == "ollama":
@@ -36,11 +55,17 @@ def main() -> None:
             result["mode"] = "rules_fallback"
     else:
         result = brief(sources, day, args.timezone)
+    enrich(result, sources, preferences)
+    result["metrics"] = {"elapsed_seconds": round(perf_counter()-started, 3), "source_count": result["source_count"]}
     validate_grounding(result, sources)
     dest = Path(args.output)
     dest.mkdir(parents=True, exist_ok=True)
-    (dest / "briefing.html").write_text(render_html(result), encoding="utf-8")
+    html = render_html(result)
+    (dest / "briefing.html").write_text(html, encoding="utf-8")
     (dest / "briefing.json").write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")
+    if args.send:
+        from .delivery import deliver
+        print("Delivery: " + deliver(services[0], result, html))
     print(f"Created {dest / 'briefing.html'} and {dest / 'briefing.json'} ({len(result['actions'])} actions; mode={result['mode']})")
 
 

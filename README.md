@@ -12,7 +12,7 @@ A read-only, source-grounded daily assistant that combines Gmail and Google Cale
 - Optional **local Ollama classification** with evidence checks and separate uncertainty queue
 - Unit tests + GitHub Actions CI
 
-No email is sent, no inbox message is modified, no meeting is changed, and no external server is deployed by this version.
+Default mode never sends email or modifies calendar events. Explicit self-delivery is available; deployment is opt-in.
 
 ## Quickstart (Python 3.11+)
 
@@ -59,11 +59,9 @@ Calendar API (read-only) ─┘                                  │
                                                 local Ollama + decision policy
 ```
 
-## Roadmap
+## Delivery and private scheduling
 
-- v0.1–0.2: Google read-only integration, rules and Ollama.
-- v0.3: evidence-aware classification, compact dashboard, synthetic evaluations and CI.
-- Next: opt-in Gmail delivery, secure OAuth lifecycle, free scheduled execution, reliability and portfolio release. No paid infrastructure required for development.
+See [deployment instructions](docs/deployment.md). Use `--authorize-send` for separate consent, then `--send` for delivery to your authenticated mailbox only. Optional `--preferences preferences.local.json` accepts `priority_keywords` to rank equal-priority actions. Bill amounts and deadlines are literal mentions, not verified outstanding balances. Related meeting emails use conservative subject overlap. No model is given sending privileges.
 
 ## Security decisions
 

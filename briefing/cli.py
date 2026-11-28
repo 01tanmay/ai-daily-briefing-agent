@@ -7,6 +7,7 @@ import json
 from time import perf_counter
 from .insights import enrich
 from .email_render import render_email
+from .privacy import sensitive
 from .core import load_sources, brief, render_html, validate_grounding
 
 
@@ -50,6 +51,8 @@ def main() -> None:
         sources = fetch_google_sources(day, args.timezone, services=services)
     else:
         sources = load_sources(args.fixture)
+    excluded = sum(sensitive(s) for s in sources)
+    sources = [s for s in sources if not sensitive(s)]
     if args.provider == "ollama":
         from .ollama_provider import ollama_brief
         try:
@@ -61,6 +64,7 @@ def main() -> None:
     else:
         result = brief(sources, day, args.timezone)
     enrich(result, sources, preferences)
+    result["privacy_filtered_count"] = excluded
     result["metrics"] = {"elapsed_seconds": round(perf_counter()-started, 3), "source_count": result["source_count"]}
     validate_grounding(result, sources)
     dest = Path(args.output)

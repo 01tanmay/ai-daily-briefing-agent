@@ -22,7 +22,7 @@ def render_email(result):
     sources={s["id"]:s for s in result["important_emails"]}
     actions=[e(a["priority"].upper())+" · "+e(a["text"])+" — "+", ".join(link(sources[j]) for j in a["source_ids"] if j in sources) for a in result["actions"]]
     review=result.get("review",[])
-    reviews=[link(x)+" — "+e(x["summary"]) for x in review[:5]]
+    reviews=[e(x.get("priority","medium").upper())+" · "+e(x.get("category","Other"))+" · "+link(x)+" — "+e(x["summary"]) for x in review[:5]]
     if len(review)>5: reviews.append(e(f"{len(review)-5} additional review items in the local report."))
     finance=[link(x)+" — "+e(" · ".join(x["date_mentions"]+x["amount_mentions"])) for x in result.get("obligations",[])[:5]]
     completed=[link(x) for x in result.get("updates",[]) if x["status"]=="completed"][:3]
@@ -40,4 +40,4 @@ def render_email(result):
             +section("Overview",[e(overview)])+section("Today's agenda",agenda)+section("Suggested actions",actions)
             +section("Financial and deadline mentions (verify source)",finance)+section("Worth reviewing",reviews)
             +section("Related meeting emails",context)+section("Completed updates",completed)
-            +'<tr><td style="padding:18px 24px;font-size:12px;color:#53657a">Mode: '+e(result["mode"])+' · AI classified: '+e(result.get("classified_count",0))+' · Verify original sources. Promotional messages omitted.</td></tr></table></td></tr></table></body></html>')
+            +'<tr><td style="padding:18px 24px;font-size:12px;color:#53657a">Mode: '+e(result["mode"])+' · AI classified: '+e(result.get("classified_count",0))+' · Privacy-filtered: '+e(result.get("privacy_filtered_count",0))+' · Verify original sources. Promotional messages omitted.</td></tr></table></td></tr></table></body></html>')

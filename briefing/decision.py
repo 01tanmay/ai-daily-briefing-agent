@@ -1,5 +1,6 @@
 """Conservative presentation policy; evidence is necessary, not sufficient."""
 import re
+from .privacy import review_hint, ROUTINE
 
 REQUEST = re.compile(r"\b(action required|approval required|please (?:approve|review|respond|confirm|pay|submit|complete|register)|(?:payment|transaction) (?:failed|declined)|(?:bill|payment|balance) (?:is )?due|due (?:today|tomorrow|on|by)|deadline|closing today|rescheduled|cancelled|canceled|overdue)\b", re.I)
 DONE = re.compile(r"\b(payment (?:was |is )?successful|payment (?:received|confirmed|completed)|paid successfully|order delivered|delivery completed)\b", re.I)
@@ -12,7 +13,12 @@ def decide(source, item):
     data = subject[:250] + "\n" + source.body[:1000]
     evidence = item.get("evidence", "").strip()
     explicit = bool(REQUEST.search(data))
-    if not explicit and DONE.search(subject):
+    if review_hint(subject) and not DONE.search(subject):
+        category, priority, summary = review_hint(subject)
+        item.update(status="uncertain", priority=priority, summary=summary, suggested_action="")
+    elif not explicit and ROUTINE.search(subject):
+        item.update(status="informational", priority="low", suggested_action="")
+    elif not explicit and DONE.search(subject):
         item.update(status="completed", priority="low", suggested_action="")
     elif not explicit and (PROMO.search(subject) or re.search(r"\d+\s*%\s*off", subject, re.I)):
         item.update(status="promotional", priority="low", suggested_action="")

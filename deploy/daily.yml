@@ -2,6 +2,7 @@ name: Private daily briefing
 on:
   workflow_dispatch:
   schedule:
+    # 08:00 IST; GitHub schedules may be delayed.
     - cron: '30 2 * * *'
 permissions:
   contents: read
@@ -10,9 +11,9 @@ concurrency:
   cancel-in-progress: false
 jobs:
   briefing:
-    if: github.event.repository.private == true
+    if: github.event.repository.private == true && vars.BRIEFING_ENABLED == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -22,6 +23,8 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install -e '.[google]'
       - name: Start local model
+        env:
+          OLLAMA_NO_CLOUD: "1"
         run: |
           curl -fsSL https://ollama.com/install.sh | sh
           if ! curl -fsS http://127.0.0.1:11434/api/tags; then ollama serve >/tmp/ollama.log 2>&1 & fi
@@ -32,13 +35,16 @@ jobs:
           ollama pull llama3.2:3b
       - name: Run briefing
         env:
+          OLLAMA_NO_CLOUD: "1"
+          PREFERENCES_JSON: ${{ secrets.BRIEFING_PREFERENCES_JSON }}
           GOOGLE_SEND_TOKEN_JSON: ${{ secrets.GOOGLE_SEND_TOKEN_JSON }}
         run: |
           umask 077
           mkdir -p .secrets
           test -n "$GOOGLE_SEND_TOKEN_JSON"
           printf '%s' "$GOOGLE_SEND_TOKEN_JSON" > .secrets/send-token.json
+          if [ -n "$PREFERENCES_JSON" ]; then printf '%s' "$PREFERENCES_JSON" > preferences.local.json; fi
           python -m briefing.cli --source google --provider ollama --noninteractive --send
       - name: Clean private files
         if: always()
-        run: rm -rf .secrets output
+        run: rm -rf .secrets output preferences.local.json

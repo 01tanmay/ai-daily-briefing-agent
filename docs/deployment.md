@@ -9,3 +9,5 @@
 7. Keep private logs and reports private; no artifacts uploaded. Review code and dependency updates before syncing to private execution.
 
 Template is not installed as an active workflow in the public repository. No actual deployment or sending has been performed.
+
+Before enabling execution set repository variable BRIEFING_ENABLED=true. Optional Actions secret BRIEFING_PREFERENCES_JSON holds private preferences. The workflow is disabled by default even in a private repository. Limit each run to 25 minutes and check account-level budget/overage settings before activation. A timeout is not a guarantee of zero cost. OTP-like emails are filtered before model inference; this heuristic does not detect every secret.

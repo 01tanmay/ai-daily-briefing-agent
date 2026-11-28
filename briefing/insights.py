@@ -1,6 +1,7 @@
 """Bounded read-only enrichment; extract mentions rather than invent obligations."""
 import re
 from .core import dedupe
+from .privacy import review_hint, category, ROUTINE, sensitive
 AMOUNT = re.compile(r"(?:₹|INR\s*|Rs\.?\s*)\s*\d[\d,]*(?:\.\d{1,2})?", re.I)
 DUE = re.compile(r"\b(?:due(?: date)?|deadline|pay by|respond by)\s*(?:is\s*|:\s*|on\s*)?(?:today|tomorrow|\d{4}-\d{2}-\d{2}|\d{1,2}\s+[A-Za-z]{3,9}(?:\s+\d{4})?)\b", re.I)
 FINANCE = re.compile(r"\b(?:bill|invoice|payment|balance|statement)\b", re.I)
@@ -15,16 +16,29 @@ def enrich(result, sources, preferences):
         action["preferred"] = any(k in text.casefold() for k in keywords)
     result["actions"].sort(key=lambda a: ({"high":0,"medium":1,"low":2}[a["priority"]], not a["preferred"]))
     review = result.setdefault("review", [])
+    review[:] = [x for x in review if x["source_id"] in by_id and not sensitive(by_id[x["source_id"]]) and not ROUTINE.search(x["title"])]
     seen = {x["source_id"] for x in review} | {ref for a in result["actions"] for ref in a["source_ids"]}
     for entry in result.get("updates", []):
         s = by_id.get(entry["source_id"])
         if not s or s.id in seen or entry["status"] != "informational":
             continue
         title = s.title.casefold()
-        if FINANCE.search(title) or any(k in title for k in keywords):
+        if not ROUTINE.search(title) and (FINANCE.search(title) or any(k in title for k in keywords)):
             review.append({"source_id":s.id,"title":s.title,"url":s.url,"summary":"Relevant financial or preferred-topic update; no confirmed task."})
             seen.add(s.id)
-    review.sort(key=lambda x: not any(k in x["title"].casefold() for k in keywords))
+    for s in by_id.values():
+        hint = review_hint(s.title) if s.kind == "email" and not sensitive(s) else None
+        if hint and s.id not in seen:
+            review.append({"source_id":s.id,"title":s.title,"url":s.url,"summary":hint[2]})
+            seen.add(s.id)
+    for x in review:
+        hint = review_hint(x["title"])
+        x["category"] = hint[0] if hint else category(x["title"])
+        x["priority"] = hint[1] if hint else "medium"
+        if hint: x["summary"] = hint[2]
+        elif x["summary"].strip().casefold() in {x["title"].strip().casefold(), "email data analysis", "email classification"}:
+            x["summary"] = "Potentially relevant update; verify details in the original email."
+    review.sort(key=lambda x: (x["priority"] != "high", not any(k in x["title"].casefold() for k in keywords)))
     obligations = []
     for action in result["actions"]:
         for i in action["source_ids"]:

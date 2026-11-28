@@ -59,7 +59,7 @@ class OllamaTests(unittest.TestCase):
 
     @patch('briefing.ollama_provider.urlopen')
     def test_missing_action_is_conservative(self,mock):
-        item=dict(status='uncertain',priority='medium',summary='Invoice',suggested_action='')
+        item=dict(status='uncertain',priority='medium',summary='Invoice',suggested_action='',evidence='')
         mock.return_value.__enter__.return_value.read.return_value=json.dumps(dict(done=True,response=json.dumps(item)))
         self.assertEqual(classify(self.source,'llama3.2:3b')['suggested_action'],
                          'Review original email to confirm next steps.')

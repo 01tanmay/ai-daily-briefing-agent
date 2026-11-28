@@ -1,0 +1,8 @@
+[
+  {"id":"event:team-sync","kind":"event","title":"Engineering sync","body":"Discuss release plan","when":"2026-11-28T10:00:00+05:30","url":"https://calendar.google.com/calendar/u/0/r/eventedit/example1"},
+  {"id":"event:design-review","kind":"event","title":"Architecture review","body":"Check API contracts","when":"2026-11-28T15:00:00+05:30","url":"https://calendar.google.com/calendar/u/0/r/eventedit/example2"},
+  {"id":"email:m1","kind":"email","title":"Please review design proposal","body":"Please review the proposal and respond by tomorrow.","when":"2026-11-27T18:00:00+05:30","url":"https://mail.google.com/mail/u/0/#all/thread1","thread_id":"thread1"},
+  {"id":"email:m2","kind":"email","title":"Please review design proposal (follow-up)","body":"Following up on design review. Deadline today.","when":"2026-11-28T08:00:00+05:30","url":"https://mail.google.com/mail/u/0/#all/thread1","thread_id":"thread1"},
+  {"id":"email:m3","kind":"email","title":"Community newsletter","body":"Latest weekly posts and announcements","when":"2026-11-28T07:00:00+05:30","url":"https://mail.google.com/mail/u/0/#all/thread2","thread_id":"thread2"},
+  {"id":"email:m4","kind":"email","title":"Invoice approval required","body":"Please confirm the submitted invoice.","when":"2026-11-27T12:00:00+05:30","url":"https://mail.google.com/mail/u/0/#all/thread3","thread_id":"thread3"}
+]

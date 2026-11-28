@@ -1,0 +1,20 @@
+[project]
+name = "ai-daily-briefing-agent"
+version = "0.1.0"
+description = "Read-only daily briefings from Gmail and Google Calendar with source-grounded actions"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+google = ["google-api-python-client>=2.0", "google-auth-httplib2>=0.2", "google-auth-oauthlib>=1.2"]
+ai = ["openai>=1.0", "pydantic>=2.0"]
+
+[project.scripts]
+daily-brief = "briefing.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["briefing*"]

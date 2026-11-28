@@ -8,3 +8,12 @@ token.json
 output/
 .pytest_cache/
 .DS_Store
+
+# IDE configuration
+.idea/
+.vscode/
+
+# Python build artifacts
+*.egg-info/
+build/
+dist/
